@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#10b981" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="NourishTrack" />
+  <title>NourishTrack — Daily Calorie & Nutrition Tracker</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#f2fbf6',
+              100: '#e0f5e9',
+              500: '#16a34a',
+              600: '#15803d',
+              700: '#166534',
+            },
+            warm: {
+              50: '#faf9f6',
+              100: '#f3f1ec',
+              200: '#e6e2d8',
+              800: '#292524',
+              900: '#1c1917',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Smooth circular ring progress transition */
+    .progress-ring__circle {
+      transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.3s ease;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #d6d3d1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #a8a29e;
+    }
+  </style>
+</head>
+<body class="bg-warm-50 text-warm-900 font-sans antialiased selection:bg-brand-100 selection:text-brand-700 min-h-screen flex flex-col">
+
+  <!-- Toast Notification Banner (Replaces alert) -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-warm-200/80">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <!-- App Brand -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-sm">
+          <i data-lucide="flame" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-stone-900 leading-tight">NourishTrack</h1>
+          <p class="text-[11px] text-stone-500 hidden sm:block">Calorie Deficit & Everyday Nutrition</p>
+        </div>
+      </div>
+
+      <!-- Date Navigator -->
+      <div class="flex items-center bg-warm-100 rounded-xl p-1 border border-warm-200/70">
+        <button id="prevDayBtn" aria-label="Previous Day" class="p-2 rounded-lg text-stone-600 hover:bg-white hover:text-stone-900 hover:shadow-xs transition">
+          <i data-lucide="chevron-left" class="w-4 h-4"></i>
+        </button>
+        <div class="relative flex items-center px-2 sm:px-3">
+          <label for="datePickerInput" id="dateDisplayLabel" class="text-xs sm:text-sm font-semibold text-stone-800 cursor-pointer flex items-center gap-1.5 select-none">
+            <i data-lucide="calendar" class="w-3.5 h-3.5 text-emerald-600"></i>
+            <span id="dateText">Today</span>
+          </label>
+          <input type="date" id="datePickerInput" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full" />
+        </div>
+        <button id="nextDayBtn" aria-label="Next Day" class="p-2 rounded-lg text-stone-600 hover:bg-white hover:text-stone-900 hover:shadow-xs transition">
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Goal & Data Settings Button -->
+      <div class="flex items-center gap-1.5">
+        <button id="openGoalsBtn" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-warm-200 hover:border-emerald-300 hover:bg-emerald-50/50 text-stone-700 text-xs sm:text-sm font-medium transition shadow-2xs">
+          <i data-lucide="target" class="w-4 h-4 text-emerald-600"></i>
+          <span class="hidden sm:inline">Goals & Data</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Top Overview Section: Calorie Ring + Macros + 7-Day Trend -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+      <!-- Left Card: Calorie Summary Ring & Macros (7 cols on lg) -->
+      <section class="lg:col-span-7 bg-white rounded-3xl p-5 sm:p-6 border border-warm-200/80 shadow-xs flex flex-col justify-between">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">Daily Summary</span>
+            <h2 id="summarySubtitle" class="text-sm text-stone-500 mt-1.5">Stay consistent with your deficit target</h2>
+          </div>
+          <button id="quickAddTopBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-xs sm:text-sm font-semibold shadow-xs transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Log Food</span>
+          </button>
+        </div>
+
+        <!-- Ring + Stats Grid -->
+        <div class="flex flex-col sm:flex-row items-center gap-6 my-2">
+          <!-- SVG Progress Ring -->
+          <div class="relative w-44 h-44 shrink-0 flex items-center justify-center">
+            <svg class="w-full h-full" viewBox="0 0 140 140">
+              <circle class="text-stone-100" stroke-width="12" stroke="currentColor" fill="transparent" r="58" cx="70" cy="70" />
+              <circle id="calorieRingCircle" class="progress-ring__circle text-emerald-500" stroke-width="12" stroke-dasharray="364.42" stroke-dashoffset="364.42" stroke-linecap="round" stroke="currentColor" fill="transparent" r="58" cx="70" cy="70" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
+              <span id="remainingLabel" class="text-[11px] font-medium uppercase tracking-wider text-stone-400">Remaining</span>
+              <span id="remainingValue" class="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight mt-0.5">1,600</span>
+              <span class="text-xs text-stone-500 font-medium">kcal</span>
+            </div>
+          </div>
+
+          <!-- Consumed vs Goal & Macro Bars -->
+          <div class="flex-1 w-full space-y-4">
+            <!-- Consumed / Goal / Status Pill -->
+            <div class="grid grid-cols-2 gap-3 bg-warm-50 p-3.5 rounded-2xl border border-warm-200/60">
+              <div>
+                <p class="text-xs text-stone-500 font-medium">Consumed</p>
+                <p class="text-lg font-bold text-stone-900"><span id="consumedValue">0</span> <span class="text-xs font-normal text-stone-500">kcal</span></p>
+              </div>
+              <div class="border-l border-warm-200 pl-3">
+                <p class="text-xs text-stone-500 font-medium">Daily Target</p>
+                <button id="inlineGoalTrigger" class="text-lg font-bold text-emerald-700 hover:underline flex items-center gap-1">
+                  <span id="targetValue">1,600</span> <span class="text-xs font-normal text-stone-500">kcal</span>
+                  <i data-lucide="pencil" class="w-3 h-3 text-stone-400"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Macro Progress Bars -->
+            <div class="space-y-2.5">
+              <!-- Protein -->
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="font-semibold text-stone-700 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-sky-500"></span> Protein
+                  </span>
+                  <span class="text-stone-500 font-medium"><strong id="proteinConsumed" class="text-stone-800">0</strong> / <span id="proteinTarget">110</span>g</span>
+                </div>
+                <div class="w-full h-2 bg-stone-100 rounded-full overflow-hidden">
+                  <div id="proteinBar" class="h-full bg-sky-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+              </div>
+
+              <!-- Carbs -->
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="font-semibold text-stone-700 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-amber-500"></span> Carbs
+                  </span>
+                  <span class="text-stone-500 font-medium"><strong id="carbsConsumed" class="text-stone-800">0</strong> / <span id="carbsTarget">180</span>g</span>
+                </div>
+                <div class="w-full h-2 bg-stone-100 rounded-full overflow-hidden">
+                  <div id="carbsBar" class="h-full bg-amber-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+              </div>
+
+              <!-- Fats -->
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="font-semibold text-stone-700 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-rose-400"></span> Fats
+                  </span>
+                  <span class="text-stone-500 font-medium"><strong id="fatsConsumed" class="text-stone-800">0</strong> / <span id="fatsTarget">50</span>g</span>
+                </div>
+                <div class="w-full h-2 bg-stone-100 rounded-full overflow-hidden">
+                  <div id="fatsBar" class="h-full bg-rose-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Card: 7-Day Calorie Trend Bar Chart (5 cols on lg) -->
+      <section class="lg:col-span-5 bg-white rounded-3xl p-5 sm:p-6 border border-warm-200/80 shadow-xs flex flex-col justify-between">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-stone-900">7-Day Calorie Trend</h2>
+            <p class="text-xs text-stone-500 mt-0.5">Daily intake vs. <span id="chartGoalLabel" class="font-semibold text-stone-700">1,600 kcal</span> target</p>
+          </div>
+          <div class="text-right">
+            <span class="text-[11px] text-stone-400 block">7-Day Avg</span>
+            <span id="weeklyAvgValue" class="text-sm font-bold text-stone-800">0 kcal</span>
+          </div>
+        </div>
+
+        <!-- Bar Chart Canvas Container -->
+        <div class="relative mt-5 pt-4 flex-1 flex flex-col justify-end min-h-[175px]">
+          <!-- Dashed Target Line -->
+          <div id="targetLine" class="absolute left-0 right-0 border-t-2 border-dashed border-emerald-400/80 pointer-events-none z-10 flex justify-end" style="bottom: 65%;">
+            <span class="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded -mt-5">Goal</span>
+          </div>
+          <!-- 7 Bars Grid -->
+          <div id="trendBarsContainer" class="grid grid-cols-7 gap-2 items-end h-36 pt-4 relative z-0">
+            <!-- Populated dynamically via JS -->
+          </div>
+        </div>
+
+        <div class="mt-3 pt-3 border-t border-warm-100 flex items-center justify-between text-[11px] text-stone-500">
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block"></span> Within goal</span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-amber-500 inline-block"></span> Over target</span>
+          <span>Tap a bar to view day</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- Quick-Add South Indian & Everyday Foods Strip -->
+    <section class="bg-white rounded-3xl p-5 border border-warm-200/80 shadow-xs">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3.5">
+        <div>
+          <h2 class="text-base font-bold text-stone-900 flex items-center gap-2">
+            <i data-lucide="zap" class="w-4 h-4 text-amber-500"></i>
+            Quick-Add Library
+          </h2>
+          <p class="text-xs text-stone-500">One-tap logging for everyday & South Indian staples or your saved favorites</p>
+        </div>
+
+        <!-- Filter & Search -->
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1 sm:w-48">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="quickSearchInput" placeholder="Search idli, egg, dosa..." class="w-full pl-8 pr-3 py-1.5 text-xs bg-warm-50 border border-warm-200 rounded-xl focus:outline-none focus:border-emerald-500 transition" />
+          </div>
+          <select id="quickMealTargetSelect" aria-label="Target meal for quick add" class="text-xs font-medium bg-warm-50 border border-warm-200 rounded-xl px-2.5 py-1.5 text-stone-700 focus:outline-none focus:border-emerald-500">
+            <option value="auto">Auto Meal</option>
+            <option value="Breakfast">Breakfast</option>
+            <option value="Lunch">Lunch</option>
+            <option value="Dinner">Dinner</option>
+            <option value="Snacks">Snacks</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Category Pills -->
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-2 mb-2 text-xs">
+        <button data-preset-filter="all" class="preset-tab active px-3 py-1.5 rounded-full font-semibold bg-stone-900 text-white transition shrink-0">All Staples</button>
+        <button data-preset-filter="favorites" class="preset-tab px-3 py-1.5 rounded-full font-medium bg-warm-100 text-stone-600 hover:bg-warm-200 transition shrink-0 flex items-center gap-1">
+          <i data-lucide="heart" class="w-3 h-3 text-rose-500"></i> My Favorites
+        </button>
+        <button data-preset-filter="south-indian" class="preset-tab px-3 py-1.5 rounded-full font-medium bg-warm-100 text-stone-600 hover:bg-warm-200 transition shrink-0">South Indian</button>
+        <button data-preset-filter="protein" class="preset-tab px-3 py-1.5 rounded-full font-medium bg-warm-100 text-stone-600 hover:bg-warm-200 transition shrink-0">Protein & Mains</button>
+        <button data-preset-filter="beverages-snacks" class="preset-tab px-3 py-1.5 rounded-full font-medium bg-warm-100 text-stone-600 hover:bg-warm-200 transition shrink-0">Fruits, Tea & Snacks</button>
+      </div>
+
+      <!-- Horizontal / Wrap Preset Cards -->
+      <div id="quickPresetGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 max-h-60 overflow-y-auto pr-1">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- Meal Categories Grid (Breakfast, Lunch, Dinner, Snacks) -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-5" id="mealsContainer">
+      <!-- Populated dynamically for Breakfast, Lunch, Dinner, Snacks -->
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 text-center text-xs text-stone-400">
+    All nutrition logs are stored privately in your browser's local storage.
+  </footer>
+
+  <!-- MODAL 1: Add / Edit Food Entry Modal -->
+  <div id="foodModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-warm-200 animate-in fade-in zoom-in-95 duration-150">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="foodModalTitle" class="text-lg font-bold text-stone-900">Log Food Item</h3>
+        <button id="closeFoodModalBtn" class="p-2 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-warm-100 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="foodForm" class="space-y-4">
+        <input type="hidden" id="editEntryId" />
+
+        <!-- Meal Category Selector -->
+        <div>
+          <label class="block text-xs font-semibold text-stone-700 mb-1.5">Meal Category</label>
+          <div class="grid grid-cols-4 gap-1.5" id="mealSelectorGroup">
+            <button type="button" data-meal="Breakfast" class="meal-choice-btn py-2 px-2 rounded-xl text-xs font-semibold border border-warm-200 bg-warm-50 text-stone-700 transition">Breakfast</button>
+            <button type="button" data-meal="Lunch" class="meal-choice-btn py-2 px-2 rounded-xl text-xs font-semibold border border-warm-200 bg-warm-50 text-stone-700 transition">Lunch</button>
+            <button type="button" data-meal="Dinner" class="meal-choice-btn py-2 px-2 rounded-xl text-xs font-semibold border border-warm-200 bg-warm-50 text-stone-700 transition">Dinner</button>
+            <button type="button" data-meal="Snacks" class="meal-choice-btn py-2 px-2 rounded-xl text-xs font-semibold border border-warm-200 bg-warm-50 text-stone-700 transition">Snacks</button>
+          </div>
+          <input type="hidden" id="foodMealInput" value="Breakfast" />
+        </div>
+
+        <!-- Food Name -->
+        <div>
+          <label for="foodNameInput" class="block text-xs font-semibold text-stone-700 mb-1">Food Name *</label>
+          <input type="text" id="foodNameInput" required placeholder="e.g., Masala Dosa, Boiled Eggs, Curd Rice" class="w-full px-3.5 py-2.5 rounded-xl border border-warm-200 bg-warm-50/60 text-sm focus:outline-none focus:bg-white focus:border-emerald-500 transition" />
+        </div>
+
+        <!-- Serving Quantity & Unit/Description -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="foodQtyInput" class="block text-xs font-semibold text-stone-700 mb-1">Servings / Qty *</label>
+            <input type="number" id="foodQtyInput" step="0.25" min="0.25" value="1" required class="w-full px-3.5 py-2.5 rounded-xl border border-warm-200 bg-warm-50/60 text-sm focus:outline-none focus:bg-white focus:border-emerald-500 transition" />
+          </div>
+          <div>
+            <label for="foodServingSizeInput" class="block text-xs font-semibold text-stone-700 mb-1">Serving Size</label>
+            <input type="text" id="foodServingSizeInput" placeholder="e.g., 1 piece, 1 cup (150g)" class="w-full px-3.5 py-2.5 rounded-xl border border-warm-200 bg-warm-50/60 text-sm focus:outline-none focus:bg-white focus:border-emerald-500 transition" />
+          </div>
+        </div>
+
+        <!-- Calories per serving & Total Preview -->
+        <div class="bg-emerald-50/70 border border-emerald-200/70 rounded-2xl p-3.5">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex-1">
+              <label for="foodCaloriesInput" class="block text-xs font-semibold text-emerald-900 mb-1">Calories per Serving (kcal) *</label>
+              <input type="number" id="foodCaloriesInput" min="0" step="1" required placeholder="e.g., 150" class="w-full px-3 py-2 rounded-xl border border-emerald-200 bg-white text-sm font-semibold focus:outline-none focus:border-emerald-600" 
